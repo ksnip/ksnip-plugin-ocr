@@ -5,6 +5,7 @@ on:
     branches: [ master ]
     tags:
       - "v*"
+  pull_request:
 
 # Every job uploads its package to a release, which needs write access.
 permissions:
@@ -18,7 +19,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
 
       - name: Set up build variables
         env:
@@ -26,7 +27,7 @@ jobs:
         run: bash ./.github/scripts/setup_build_variables.sh
 
       - name: Install Qt
-        uses: jurplel/install-qt-action@v2
+        uses: jurplel/install-qt-action@v4
         with:
           version: '5.15.2'
           host: 'windows'
@@ -159,6 +160,7 @@ jobs:
           7z a ksnip-plugin-ocr-$env:VERSION-windows.zip ./packageDir/*
 
       - name: Upload files
+        if: github.event_name == 'push'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
