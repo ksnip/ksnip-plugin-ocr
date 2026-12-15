@@ -6,6 +6,10 @@ on:
     tags:
       - "v*"
 
+# Every job uploads its package to a release, which needs write access.
+permissions:
+  contents: write
+
 jobs:
   package-zip:
     strategy:
