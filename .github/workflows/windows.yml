@@ -37,114 +37,23 @@ jobs:
       - name: Set up nmake
         uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Build and install zlib
+      # vcpkg is pinned to a release tag, so library versions only change when the tag is updated
+      - name: Install tesseract with vcpkg
+        env:
+          VCPKG_TAG: '2026.10.16'
         run: |
-          curl -sSL -o zlib1211.zip https://zlib.net/zlib1211.zip
-          unzip.exe zlib1211.zip
-          cd zlib-1.2.11
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install libpng
-        run: |
-          curl -sSL -o lpng1637.zip https://download.sourceforge.net/libpng/lpng1637.zip
-          unzip.exe lpng1637.zip
-          cd lpng1637
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install webp
-        run: |
-          git clone --depth 1 https://github.com/webmproject/libwebp.git
-          cd libwebp
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install giflib
-        run: |
-          curl -sSL -o giflib-master.zip https://codeload.github.com/xbmc/giflib/zip/master
-          unzip giflib-master.zip
-          cd giflib-master
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install libjpeg
-        run: |
-          git clone --depth 1 https://github.com/libjpeg-turbo/libjpeg-turbo.git
-          cd libjpeg-turbo
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install openjpeg
-        run: |
-          git clone --depth 1 https://github.com/uclouvain/openjpeg.git
-          cd openjpeg
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install jbigkit
-        run: |
-          git clone --depth 1 https://github.com/zdenop/jbigkit
-          cd jbigkit
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install zstd
-        run: |
-          git clone --depth 1 https://github.com/facebook/zstd.git
-          cd zstd/build/cmake
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install libtiff
-        run: |
-          git clone --depth 1 https://gitlab.com/libtiff/libtiff
-          cd libtiff
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
-          nmake
-          nmake install
-
-      - name: Build and install leptonica
-        run: |
-          git clone --depth 1 https://github.com/DanBloomberg/leptonica.git
-          cd leptonica
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE" -DBUILD_SHARED_LIBS=ON -DBUILD_PROG=OFF -DSW_BUILD=OFF
-          nmake
-          nmake install
-          ln -s $env:INSTALL_PREFIX/lib/leptonica*.lib $env:INSTALL_PREFIX/lib/leptonica.lib
-
-      - name: Build and install tessarect
-        run: |
-          git clone --depth 1 https://github.com/tesseract-ocr/tesseract.git
-          cd tesseract
-          mkdir build
-          cd build && cmake .. -G"NMake Makefiles" -DCMAKE_INSTALL_PREFIX="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE" -DBUILD_SHARED_LIBS=ON -DBUILD_TRAINING_TOOLS=OFF -DOPENMP_BUILD=OFF -DSW_BUILD=OFF
-          nmake
-          nmake install
-          ln -s $env:INSTALL_PREFIX/lib/tesseract*.lib $env:INSTALL_PREFIX/lib/tesseract.lib
+          $vcpkgDir = "$env:RUNNER_TEMP/vcpkg"
+          git clone --depth 1 --branch $env:VCPKG_TAG https://github.com/microsoft/vcpkg.git $vcpkgDir
+          & "$vcpkgDir/bootstrap-vcpkg.bat" -disableMetrics
+          & "$vcpkgDir/vcpkg.exe" install tesseract:x64-windows --clean-after-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "VCPKG_DIR=$vcpkgDir" >> $env:GITHUB_ENV
 
       - name: Build
         run: |
           mkdir build
           cd build
-          cmake .. -G"NMake Makefiles" -DCMAKE_PREFIX_PATH="$env:INSTALL_PREFIX" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE"
+          cmake .. -G"NMake Makefiles" -DCMAKE_BUILD_TYPE="$env:BUILD_TYPE" -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_DIR/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows -DBUILD_EXAMPLE=OFF
           nmake
 
       - name: Download Trained Data
@@ -155,7 +64,8 @@ jobs:
         run: |
           mkdir packageDir/tessdata
           cp build/src/ksnip-plugin-ocr.* packageDir/
-          cp $env:INSTALL_PREFIX/bin/*.dll packageDir/
+          $dllDir = if ($env:BUILD_TYPE -eq "debug") { "$env:VCPKG_DIR/installed/x64-windows/debug/bin" } else { "$env:VCPKG_DIR/installed/x64-windows/bin" }
+          cp $dllDir/*.dll packageDir/
           cp eng.traineddata packageDir/tessdata
           7z a ksnip-plugin-ocr-$env:VERSION-windows.zip ./packageDir/*
 

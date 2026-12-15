@@ -5,7 +5,13 @@ set(KSNIP_PLUGIN_OCR_SRCS
 
 
 add_library(ksnip-plugin-ocr SHARED ${KSNIP_PLUGIN_OCR_SRCS})
-target_link_libraries(ksnip-plugin-ocr PRIVATE Qt6::Widgets tesseract leptonica)
+# vcpkg (Windows) provides CMake targets, Linux distributions only the plain libraries
+find_package(Tesseract CONFIG QUIET)
+if (Tesseract_FOUND)
+	target_link_libraries(ksnip-plugin-ocr PRIVATE Qt${QT_MAJOR_VERSION}::Widgets Tesseract::libtesseract)
+else ()
+	target_link_libraries(ksnip-plugin-ocr PRIVATE Qt${QT_MAJOR_VERSION}::Widgets tesseract leptonica)
+endif ()
 target_compile_options(ksnip-plugin-ocr PRIVATE ${COMPILE_OPTIONS})
 
 if (UNIX AND NOT APPLE)
